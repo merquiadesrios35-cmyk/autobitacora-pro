@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="AutoBitácora Pro" />
+  <title>AutoBitácora Pro — Mantenimiento Vehicular</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      section, form, header { border-color: #cbd5e1 !important; background: #ffffff !important; color: #000000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-white">AutoBitácora Pro</h1>
+        <p class="text-sm text-slate-400">Historial preventivo y correctivo • Alertas por km/días • Sonido y voz • CSV/JSON/PDF</p>
+      </div>
+      <div class="flex flex-wrap gap-2 no-print">
+        <button type="button" id="btnAlertTest" class="px-3 py-2 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-sm hover:bg-amber-500/30">Probar Voz</button>
+        <button type="button" id="btnCSV" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm hover:bg-emerald-500">Exportar CSV</button>
+        <button type="button" id="btnJSON" class="px-3 py-2 rounded-lg bg-sky-600 text-white text-sm hover:bg-sky-500">Respaldo JSON</button>
+        <label class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-sm hover:bg-slate-700 cursor-pointer">
+          Importar JSON
+          <input type="file" id="fileJSON" accept="application/json,.json" class="hidden" />
+        </label>
+        <button type="button" id="btnPrint" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-sm hover:bg-slate-700">PDF / Imprimir</button>
+        <button type="button" id="btnShare" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-500">Compartir</button>
+      </div>
+    </header>
+
+    <section id="alertsBox" class="space-y-2"></section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <form id="vehicleForm" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 no-print">
+        <h2 class="font-semibold text-lg text-white">1. Vehículo (Catálogo en cascada)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select id="vMake" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm"></select>
+          <select id="vModel" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm"></select>
+          <input id="vYear" type="number" value="2010" min="1970" max="2027" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm" placeholder="Año" required />
+          <input id="vPlate" type="text" required class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm uppercase" placeholder="Placa / ID" />
+          <input id="vVin" type="text" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm uppercase" placeholder="VIN / Serial (opcional)" />
+          <input id="vOdo" type="number" min="0" required class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm" placeholder="Kilometraje actual" />
+          <select id="vOilType" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm sm:col-span-2">
+            <option value="mineral" data-km="5000" data-days="90">Aceite Mineral (5,000 km / 90 días)</option>
+            <option value="semisintetico" data-km="7500" data-days="180">Aceite Semisintético (7,500 km / 180 días)</option>
+            <option value="sintetico" data-km="10000" data-days="365" selected>Aceite Sintético (10,000 km / 365 días)</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-medium text-sm text-white">Guardar Vehículo</button>
+      </form>
+
+      <form id="logForm" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 no-print">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-semibold text-lg text-white">2. Registrar Mantenimiento</h2>
+          <button type="button" id="btnQuickOil" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400">Atajo Cambio de Aceite</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select id="lVehicle" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm sm:col-span-2"></select>
+          <select id="lType" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm">
+            <option value="cambio_aceite">Cambio de aceite</option>
+            <option value="preventivo">Preventivo</option>
+            <option value="correctivo">Correctivo</option>
+          </select>
+          <input id="lDate" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm" />
+          <input id="lOdo" type="number" min="0" required class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm" placeholder="Km en servicio" />
+          <input id="lCost" type="number" min="0" step="0.01" class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm" placeholder="Costo" />
+          <input id="lNotes" type="text" required class="bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm sm:col-span-2" placeholder="Detalle, viscosidad, filtro o falla reparada" />
+        </div>
+        <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-medium text-sm text-white">Guardar Registro</button>
+      </form>
+    </div>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold text-lg text-white">Expediente de Mantenimiento</h2>
+        <span id="summaryCount" class="text-xs text-slate-400"></span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Fecha</th>
+              <th class="py-2 pr-3">Vehículo</th>
+              <th class="py-2 pr-3">Tipo</th>
+              <th class="py-2 pr-3">Km</th>
+              <th class="py-2 pr-3">Costo</th>
+              <th class="py-2 pr-3">Detalle</th>
+              <th class="py-2 pr-3">Estado</th>
+              <th class="py-2 no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CATALOG = {
+      Toyota: ['Corolla', 'Hilux', 'Fortuner', 'Yaris', 'RAV4', 'Prado', 'Camry'],
+      Chevrolet: ['Optra', 'Corsa', 'Aveo', 'Silverado', 'Captiva', 'Cruze', 'Tahoe'],
+      Jeep: ['Cherokee / Liberty KK', 'Grand Cherokee', 'Wrangler', 'Renegade', 'Compass'],
+      Hyundai: ['Tucson', 'Accent', 'Elantra', 'Santa Fe', 'i10'],
+      Ford: ['EcoSport', 'Ranger', 'Fiesta', 'Explorer', 'F-150', 'Escape'],
+      Nissan: ['Sentra', 'Frontier', 'Versa', 'X-Trail', 'Qashqai'],
+      Kia: ['Sportage', 'Rio', 'Cerato', 'Sorento', 'Picanto'],
+      Volkswagen: ['Gol', 'Polo', 'Jetta', 'Tiguan', 'Amarok'],
+      Mazda: ['Mazda 3', 'Mazda 6', 'CX-5', 'BT-50'],
+      Honda: ['Civic', 'CR-V', 'Accord', 'Fit']
+    };
+
+    const STORAGE_KEY = 'autobitacora_pro_v1';
+    const DEFAULT_STATE = { vehicles: [], logs: [], alertedKeys: [] };
+
+    function loadState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (!parsed || !Array.isArray(parsed.vehicles) || !Array.isArray(parsed.logs)) {
+          return structuredClone(DEFAULT_STATE);
+        }
+        return {
+          vehicles: parsed.vehicles,
+          logs: parsed.logs,
+          alertedKeys: Array.isArray(parsed.alertedKeys) ? parsed.alertedKeys : []
+        };
+      } catch (_) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+
+    const save = (shouldRender = true) => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (shouldRender) render();
+    };
+
+    const uid = () => 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+    const escapeHtml = (str = '') => String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const vMake = document.getElementById('vMake');
+    const vModel = document.getElementById('vModel');
+    Object.keys(CATALOG).forEach((m) => vMake.add(new Option(m, m)));
+
+    const syncModels = () => {
+      vModel.innerHTML = '';
+      (CATALOG[vMake.value] || []).forEach((mod) => vModel.add(new Option(mod, mod)));
+    };
+    vMake.addEventListener('change', syncModels);
+    syncModels();
+
+    const setToday = () => {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      document.getElementById('lDate').value = new Date(now.getTime() - offset).toISOString().slice(0, 10);
+    };
+    setToday();
+
+    function playTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = 780;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close().catch(() => {});
+        }, 240);
+      } catch (_) {}
+    }
+
+    function speakAlert(text, withTone = true) {
+      if (withTone) playTone();
+      if ('speechSynthesis' in window) {
+        try {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'es-ES';
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+    }
+
+    document.getElementById('btnAlertTest').addEventListener('click', () => {
+      speakAlert('Alerta de AutoBitácora Pro: revise el kilometraje y el cambio de aceite.');
+    });
+
+    document.getElementById('vehicleForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const opt = document.getElementById('vOilType').selectedOptions[0];
+      const plate = document.getElementById('vPlate').value.trim().toUpperCase();
+      if (!plate) return;
+
+      const existingIdx = state.vehicles.findIndex((v) => v.plate === plate);
+      const vehicleData = {
+        id: existingIdx >= 0 ? state.vehicles[existingIdx].id : uid(),
+        make: vMake.value,
+        model: vModel.value,
+        year: Number(document.getElementById('vYear').value),
+        plate,
+        vin: document.getElementById('vVin').value.trim().toUpperCase(),
+        odometer: Math.max(0, Number(document.getElementById('vOdo').value)),
+        oilType: opt.value,
+        oilKmInterval: Number(opt.dataset.km),
+        oilDaysInterval: Number(opt.dataset.days)
+      };
+
+      if (existingIdx >= 0) {
+        state.vehicles[existingIdx] = vehicleData;
+      } else {
+        state.vehicles.push(vehicleData);
+      }
+
+      e.target.reset();
+      document.getElementById('vYear').value = 2010;
+      syncModels();
+      save();
+    });
+
+    document.getElementById('btnQuickOil').addEventListener('click', () => {
+      const v = state.vehicles.find((x) => x.id === document.getElementById('lVehicle').value);
+      document.getElementById('lType').value = 'cambio_aceite';
+      if (v) {
+        document.getElementById('lOdo').value = v.odometer;
+        document.getElementById('lNotes').value = `Cambio de aceite (${v.oilType}) + filtro`;
+      } else {
+        document.getElementById('lNotes').value = 'Cambio de aceite + filtro';
+      }
+    });
+
+    document.getElementById('logForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const vehicleId = document.getElementById('lVehicle').value;
+      if (!vehicleId) {
+        alert('Primero registra un vehículo.');
+        return;
+      }
+      const odo = Math.max(0, Number(document.getElementById('lOdo').value));
+      const cost = Math.max(0, Number(document.getElementById('lCost').value || 0));
+
+      state.logs.unshift({
+        id: uid(),
+        vehicleId,
+        type: document.getElementById('lType').value,
+        date: document.getElementById('lDate').value,
+        odometer: odo,
+        cost,
+        notes: document.getElementById('lNotes').value.trim(),
+        status: 'active',
+        voidReason: ''
+      });
+
+      const v = state.vehicles.find((x) => x.id === vehicleId);
+      if (v && odo > v.odometer) v.odometer = odo;
+
+      e.target.reset();
+      setToday();
+      save();
+    });
+
+    window.voidLog = (id) => {
+      const reason = prompt('Motivo de anulación (borrado lógico):');
+      if (!reason || !reason.trim()) return;
+      const item = state.logs.find((x) => x.id === id);
+      if (item) {
+        item.status = 'voided';
+        item.voidReason = reason.trim();
+        save();
+      }
+    };
+
+    function evaluateAlerts() {
+      const alertsBox = document.getElementById('alertsBox');
+      alertsBox.innerHTML = '';
+      const now = Date.now();
+      const newVoiceMessages = [];
+
+      state.vehicles.forEach((v) => {
+        const lastOil = state.logs.find(
+          (l) => l.vehicleId === v.id && l.type === 'cambio_aceite' && l.status === 'active'
+        );
+        const kmDiff = lastOil ? Math.max(0, v.odometer - lastOil.odometer) : v.odometer;
+        const daysDiff = lastOil
+          ? Math.max(0, Math.floor((now - new Date(lastOil.date + 'T00:00:00').getTime()) / 86400000))
+          : v.oilDaysInterval;
+
+        if (kmDiff >= v.oilKmInterval || daysDiff >= v.oilDaysInterval) {
+          const alertKey = `${v.id}_${lastOil ? lastOil.id : 'initial'}_${v.oilKmInterval}_${v.oilDaysInterval}`;
+          const div = document.createElement('div');
+          div.className = 'p-3 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm flex flex-wrap justify-between items-center gap-2';
+          div.innerHTML = `
+            <span><strong>Alerta:</strong> ${escapeHtml(v.make)} ${escapeHtml(v.model)} (${escapeHtml(v.plate)}) requiere cambio de aceite (${kmDiff} km / ${daysDiff} días).</span>
+            <button type="button" class="px-2.5 py-1 rounded bg-amber-500/25 hover:bg-amber-500/40 text-xs font-medium" onclick="speakAlert('Alerta: ${escapeHtml(v.make)} ${escapeHtml(v.model)} placa ${escapeHtml(v.plate)} requiere cambio de aceite.')">Escuchar</button>
+          `;
+          alertsBox.appendChild(div);
+
+          if (!state.alertedKeys.includes(alertKey)) {
+            state.alertedKeys.push(alertKey);
+            newVoiceMessages.push(`Alerta: ${v.make} ${v.model} placa ${v.plate} requiere cambio de aceite.`);
+          }
+        }
+      });
+
+      if (newVoiceMessages.length > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        speakAlert(newVoiceMessages.join(' '));
+      }
+    }
+
+    function render() {
+      const sel = document.getElementById('lVehicle');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      state.vehicles.forEach((v) => {
+        sel.add(new Option(`${v.make} ${v.model} (${v.plate}) - ${v.odometer} km`, v.id));
+      });
+      if (prev && state.vehicles.some((v) => v.id === prev)) {
+        sel.value = prev;
+      }
+
+      evaluateAlerts();
+
+      const tbody = document.getElementById('logsBody');
+      tbody.innerHTML = '';
+      const activeCount = state.logs.filter((l) => l.status === 'active').length;
+      document.getElementById('summaryCount').textContent =
+        `${state.vehicles.length} vehículo(s) • ${activeCount} registro(s) activo(s) • ${state.logs.length} total`;
+
+      state.logs.forEach((l) => {
+        const v = state.vehicles.find((x) => x.id === l.vehicleId);
+        const tr = document.createElement('tr');
+        tr.className = l.status === 'voided' ? 'opacity-50 line-through' : '';
+        const voidText = l.voidReason ? ` (Anulado: ${escapeHtml(l.voidReason)})` : '';
+        tr.innerHTML = `
+          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(l.date)}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(v ? v.plate : l.vehicleId)}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(l.type)}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${Number(l.odometer)}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${Number(l.cost || 0).toFixed(2)}</td>
+          <td class="py-2 pr-3">${escapeHtml(l.notes)}${voidText}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(l.status)}</td>
+          <td class="py-2 no-print whitespace-nowrap">${l.status === 'active' ? `<button type="button" onclick="voidLog('${escapeHtml(l.id)}')" class="text-rose-400 hover:underline text-xs">Anular</button>` : '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function downloadFile(name, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById('btnCSV').addEventListener('click', () => {
+      const header = 'log_id,vehicle_id,plate,vin,type,date,odometer,cost,notes,status,void_reason\n';
+      const rows = state.logs.map((l) => {
+        const v = state.vehicles.find((x) => x.id === l.vehicleId);
+        const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+        return [
+          csvEscape(l.id),
+          csvEscape(l.vehicleId),
+          csvEscape(v?.plate || ''),
+          csvEscape(v?.vin || ''),
+          csvEscape(l.type),
+          csvEscape(l.date),
+          Number(l.odometer),
+          Number(l.cost || 0),
+          csvEscape(l.notes),
+          csvEscape(l.status),
+          csvEscape(l.voidReason)
+        ].join(',');
+      });
+      downloadFile('historial_mantenimiento.csv', '\uFEFF' + header + rows.join('\n'), 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('btnJSON').addEventListener('click', () => {
+      downloadFile('respaldo_autobitacora.json', JSON.stringify(state, null, 2), 'application/json');
+    });
+
+    document.getElementById('fileJSON').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data.vehicles) || !Array.isArray(data.logs)) {
+          alert('El archivo JSON no tiene una estructura válida de AutoBitácora.');
+          return;
+        }
+        state = {
+          vehicles: data.vehicles,
+          logs: data.logs,
+          alertedKeys: Array.isArray(data.alertedKeys) ? data.alertedKeys : []
+        };
+        save();
+        alert('Respaldo JSON restaurado correctamente.');
+      } catch (_) {
+        alert('No se pudo leer el archivo JSON.');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+    document.getElementById('btnShare').addEventListener('click', async () => {
+      const url = location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'AutoBitácora Pro', url });
+          return;
+        } catch (_) {}
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Enlace copiado: ' + url);
+      } catch (_) {
+        prompt('Copia este enlace:', url);
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
